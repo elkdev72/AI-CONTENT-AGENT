@@ -1,0 +1,491 @@
+{
+  "name": "Daily Tech News Scanner - GroqCloud (FREE) Final",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 2 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Schedule Trigger - 5 AM EAT",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        5264,
+        3248
+      ],
+      "id": "87558e71-7db6-4278-a071-074b88aea640",
+      "notes": "Runs at 2 AM UTC = 5 AM EAT (Kenya time)"
+    },
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/top-headlines",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "apiKey",
+              "value": ""
+            },
+            {
+              "name": "category",
+              "value": "technology"
+            },
+            {
+              "name": "pageSize",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Global Tech News",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        5472,
+        3040
+      ],
+      "id": "99df8527-c83d-46fb-acac-7daac4607ca4"
+    },
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/everything",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "apiKey",
+              "value": ""
+            },
+            {
+              "name": "q",
+              "value": "Kenya tech OR Africa technology OR Nairobi startup"
+            },
+            {
+              "name": "sortBy",
+              "value": "publishedAt"
+            },
+            {
+              "name": "pageSize",
+              "value": "10"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Kenya & Africa Tech News",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        5456,
+        3200
+      ],
+      "id": "7cb62cf8-b273-45a4-b596-cc1168fecd66"
+    },
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/everything",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "apiKey",
+              "value": ""
+            },
+            {
+              "name": "q",
+              "value": "SEO OR \"search engine optimization\" OR \"Google algorithm\""
+            },
+            {
+              "name": "sortBy",
+              "value": "publishedAt"
+            },
+            {
+              "name": "pageSize",
+              "value": "8"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "SEO & Web Dev News",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        5456,
+        3376
+      ],
+      "id": "76abd2de-081f-4e77-bd8b-84bd20874ffa"
+    },
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/everything",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "apiKey",
+              "value": ""
+            },
+            {
+              "name": "q",
+              "value": "Django OR Python web OR FastAPI OR Flask"
+            },
+            {
+              "name": "sortBy",
+              "value": "publishedAt"
+            },
+            {
+              "name": "pageSize",
+              "value": "8"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Python & Django News",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        5456,
+        3568
+      ],
+      "id": "80497a30-bd9c-4816-bf78-7d7eafec9e5e"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Now receiving ALL items from the final Merge node\nconst items = $input.all();\nconst allNews = [];\n\nfor (const item of items) {\n  const json = item.json;\n  \n  // Process NewsAPI results (contains 'articles' array)\n  if (json.articles && Array.isArray(json.articles)) {\n    for (const article of json.articles) {\n      allNews.push({\n        title: article.title,\n        description: article.description,\n        url: article.url,\n        source: article.source?.name || 'Tech News',\n        publishedAt: article.publishedAt,\n        category: 'General'\n      });\n    }\n  }\n}\n\n// Remove duplicates based on title\nconst uniqueNews = allNews.filter((article, index, self) =>\n  index === self.findIndex((t) => t.title === article.title)\n);\n\n// Sort by published date (newest first)\nuniqueNews.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));\n\n// Take top 20 most recent\nconst topNews = uniqueNews.slice(0, 20);\n\nreturn topNews.map(article => ({ json: article }));"
+      },
+      "name": "Process and Deduplicate News",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5920,
+        3344
+      ],
+      "id": "33c9acbf-1a59-4885-80ec-15c9e9156b82"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare news summary for AI\nconst newsItems = $input.all();\n\n// Include description for better context\nconst newsSummary = newsItems.map((item, index) => \n  `${index + 1}. TITLE: ${item.json.title}\\n   SOURCE: ${item.json.source}\\n   CONTEXT: ${item.json.description || 'N/A'}`\n).join('\\n\\n');\n\nconst prompt = `You are a Technical Content Researcher for Elijah Kanyia (@elkdev72).\\nChannel Focus: Web Development (Django/Python), SEO, and Tech in Kenya/Africa.\\nGoal: Find technical problems to solve and tutorials to create based on today's news.\\n\\nINPUT DATA:\\n${newsSummary}\\n\\nTASK:\\nIdentify actionable content opportunities. I don't need thumbnails or viral hooks. I need technical substance: what can I teach? what problem can I help people solve?\\n\\nOUTPUT SECTIONS:\\n\\n1. 🛠️ TUTORIAL OPPORTUNITIES (Top 3)\\n   - Topic: What is the specific technology or update?\\n   - The Problem/Need: Why do developers need to know this? (e.g., \"This fixes bug X\", \"This replaces library Y\")\\n   - Tutorial Outline: 3 steps to show in a video (e.g., \"1. Install package, 2. Config, 3. Demo\").\\n\\n2. ⚠️ PROBLEM SOLVER / NEWS EXPLAINER\\n   - Is there a controversy, security flaw, or confusing update?\\n   - Explain it simply so I can explain it to my audience.\\n\\n3. 🌍 KENYA/AFRICA IMPACT\\n   - Does any of this news specifically affect African startups or connectivity?\\n\\n4. 🔍 SEARCH TERMS\\n   - 5 technical keywords people will be searching for related to these updates.\\n\\nKeep the tone encouraging, professional, and actionable.`;\n\nreturn [{\n  json: {\n    prompt: prompt,\n    newsCount: newsItems.length,\n    newsData: newsItems\n  }\n}];"
+      },
+      "name": "Prepare AI Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6080,
+        3344
+      ],
+      "id": "c5c888fd-087d-4527-8eae-4f1a235826b5"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer ENTER YOURS HERE"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "llama-3.3-70b-versatile"
+            },
+            {
+              "name": "messages",
+              "value": "={{ [{\"role\": \"user\", \"content\": $json.prompt}] }}"
+            },
+            {
+              "name": "temperature",
+              "value": 0.7
+            },
+            {
+              "name": "max_tokens",
+              "value": 2000
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "GroqCloud AI Analysis (FREE)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        6272,
+        3344
+      ],
+      "id": "86f67e3e-6cd2-4d56-8fed-40e5d2a9fba0",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "KhaAQemBUwVcVX35",
+          "name": "Header Auth account"
+        }
+      },
+      "notes": "Using Llama 3.3 70B - completely FREE, 1000 requests/day"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the AI response from the current input\nconst aiResponse = $input.first().json.choices[0].message.content;\n\n// Get the news data - we need to go back to the \"Prepare AI Prompt\" node\n// The newsData should be in the workflow context\nconst newsItems = $('Prepare AI Prompt').all()[0].json.newsData;\n\nconst now = new Date();\nconst formattedDate = now.toLocaleDateString('en-US', { \n  weekday: 'long', \n  year: 'numeric', \n  month: 'long', \n  day: 'numeric' \n});\n\nlet emailBody = `\n<html>\n<head>\n  <style>\n    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; background: #f5f5f5; padding: 20px; }\n    .container { max-width: 900px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }\n    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }\n    .header h1 { margin: 0; font-size: 28px; }\n    .header p { margin: 10px 0 0 0; opacity: 0.9; }\n    .content { padding: 30px; }\n    .section { margin: 25px 0; }\n    .section-title { font-size: 20px; color: #667eea; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #e0e0e0; }\n    .news-grid { display: grid; gap: 15px; }\n    .news-item { padding: 15px; background: #f8f9fa; border-radius: 8px; border-left: 4px solid #667eea; transition: transform 0.2s; }\n    .news-item:hover { transform: translateX(5px); background: #e8eaf6; }\n    .news-title { font-weight: 600; color: #1a1a1a; margin-bottom: 8px; font-size: 16px; }\n    .news-meta { font-size: 13px; color: #666; margin-bottom: 8px; }\n    .news-description { font-size: 14px; color: #444; margin-bottom: 10px; }\n    .news-link { display: inline-block; color: #667eea; text-decoration: none; font-weight: 500; font-size: 14px; }\n    .news-link:hover { text-decoration: underline; }\n    .ai-section { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 25px; border-radius: 10px; margin: 30px 0; }\n    .ai-section h2 { margin-top: 0; font-size: 24px; }\n    .ai-content { background: rgba(255,255,255,0.95); color: #333; padding: 20px; border-radius: 8px; white-space: pre-wrap; line-height: 1.8; }\n    .footer { background: #f8f9fa; padding: 25px; text-align: center; border-top: 3px solid #667eea; }\n    .footer-highlight { background: #fff3cd; padding: 15px; border-radius: 8px; margin: 15px 0; border-left: 4px solid #ffc107; }\n    .tips { background: #e7f3ff; padding: 20px; border-radius: 8px; margin: 20px 0; }\n    .tips ul { margin: 10px 0; padding-left: 25px; }\n    .tips li { margin: 8px 0; }\n    .badge { display: inline-block; background: #667eea; color: white; padding: 4px 12px; border-radius: 12px; font-size: 12px; margin-right: 8px; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"header\">\n      <h1>🚀 Your Daily Tech Intelligence</h1>\n      <p>${formattedDate} | 5:00 AM EAT</p>\n      <p><span class=\"badge\">${newsItems.length} Headlines</span><span class=\"badge\">AI Analyzed</span><span class=\"badge\">Kenya Focused</span></p>\n    </div>\n\n    <div class=\"content\">\n      <div class=\"section\">\n        <h2 class=\"section-title\">📰 Today's Top Headlines</h2>\n        <div class=\"news-grid\">\n`;\n\n// Add news items\nfor (const item of newsItems) {\n  const publishDate = new Date(item.json.publishedAt).toLocaleString('en-US', {\n    month: 'short',\n    day: 'numeric',\n    hour: '2-digit',\n    minute: '2-digit'\n  });\n  \n  emailBody += `\n          <div class=\"news-item\">\n            <div class=\"news-title\">${item.json.title}</div>\n            <div class=\"news-meta\">📍 ${item.json.source} | ⏰ ${publishDate}</div>\n            <div class=\"news-description\">${item.json.description || 'Click to read more...'}</div>\n            <a href=\"${item.json.url}\" target=\"_blank\" class=\"news-link\">Read Full Article →</a>\n          </div>\n  `;\n}\n\nemailBody += `\n        </div>\n      </div>\n\n      <div class=\"ai-section\">\n        <h2>🤖 AI-Powered Content Strategy</h2>\n        <div class=\"ai-content\">${aiResponse}</div>\n      </div>\n\n      <div class=\"tips\">\n        <h3 style=\"margin-top: 0; color: #1976d2;\">💡 Quick Action Steps</h3>\n        <ul>\n          <li><strong>YouTube Trending:</strong> Search your suggested keywords on YouTube to check competition</li>\n          <li><strong>Kenya Angle:</strong> Look for ways to add \"in Kenya\" or \"for African developers\" to any global topic</li>\n          <li><strong>Thumbnail Ideas:</strong> Think about eye-catching visuals for your top 3 ideas</li>\n          <li><strong>Community Check:</strong> Scan r/webdev and r/django for trending discussions</li>\n        </ul>\n      </div>\n    </div>\n\n    <div class=\"footer\">\n      <div class=\"footer-highlight\">\n        <p style=\"margin: 0; font-size: 18px; font-weight: bold;\">⏰ Time Check: You have 2 hours until 7 AM!</p>\n        <p style=\"margin: 5px 0 0 0;\">Pick one idea, research for 30 mins, record for 60 mins, edit for 30 mins.</p>\n      </div>\n      <p style=\"margin-top: 20px; color: #666;\">📺 Channel: @elkdev72 | 👥 Subscribers: 57 | 🎯 Goal: Make tech accessible for African developers</p>\n      <p style=\"margin: 10px 0 0 0; font-size: 12px; color: #999;\">Powered by NewsAPI + GroqCloud AI (100% Free) | Generated by n8n automation</p>\n    </div>\n  </div>\n</body>\n</html>\n`;\n\nreturn [{\n  json: {\n    subject: `🎬 Tech Brief ${formattedDate} | ${newsItems.length} Headlines + AI Ideas`,\n    htmlBody: emailBody,\n    textPreview: `${newsItems.length} tech headlines analyzed. Top suggestion: Check the email for AI-powered content ideas!`,\n    newsCount: newsItems.length\n  }\n}];"
+      },
+      "name": "Format Beautiful Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6480,
+        3344
+      ],
+      "id": "fc4b9f80-c379-4680-b12f-2f9ab3e132bc"
+    },
+    {
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "",
+        "subject": "={{$json.subject}}",
+        "emailFormat": "html",
+        "html": "={{$json.htmlBody}}",
+        "options": {}
+      },
+      "name": "Send Email via Gmail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        6672,
+        3344
+      ],
+      "id": "5325fb25-6427-4063-9235-bd6647010e74",
+      "webhookId": "5ec0e936-126a-4e22-a928-b1d3c257d901",
+      "credentials": {
+        "smtp": {
+          "id": "T2Pt7QJuM3OV1rJs",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "name": "Merge 1",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [
+        5744,
+        3120
+      ],
+      "id": "aad7a28c-920c-43b0-bce9-aaca6e640dfe"
+    },
+    {
+      "parameters": {},
+      "name": "Merge 2",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [
+        5728,
+        3280
+      ],
+      "id": "58b36d35-db6f-4883-a56d-04a814c5e0ce"
+    },
+    {
+      "parameters": {},
+      "name": "Merge 3",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2,
+      "position": [
+        5760,
+        3520
+      ],
+      "id": "44e42e58-bd84-48d9-bbb1-3e7b46d1c108"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger - 5 AM EAT": {
+      "main": [
+        [
+          {
+            "node": "Global Tech News",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Kenya & Africa Tech News",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "SEO & Web Dev News",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Python & Django News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Global Tech News": {
+      "main": [
+        [
+          {
+            "node": "Merge 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kenya & Africa Tech News": {
+      "main": [
+        [
+          {
+            "node": "Merge 1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "SEO & Web Dev News": {
+      "main": [
+        [
+          {
+            "node": "Merge 2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Python & Django News": {
+      "main": [
+        [
+          {
+            "node": "Merge 3",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge 1": {
+      "main": [
+        [
+          {
+            "node": "Merge 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge 2": {
+      "main": [
+        [
+          {
+            "node": "Merge 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge 3": {
+      "main": [
+        [
+          {
+            "node": "Process and Deduplicate News",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process and Deduplicate News": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Prompt": {
+      "main": [
+        [
+          {
+            "node": "GroqCloud AI Analysis (FREE)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GroqCloud AI Analysis (FREE)": {
+      "main": [
+        [
+          {
+            "node": "Format Beautiful Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Beautiful Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email via Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "203198d3-576f-4add-a407-bf368e10fb98",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "67ece5014c899f35820b86dc920f6156506172eab30e72de505b9a2f71217804"
+  },
+  "id": "XlCGfJuq2tVjY01w",
+  "tags": []
+}
